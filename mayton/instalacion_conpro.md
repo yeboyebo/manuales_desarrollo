@@ -116,10 +116,16 @@ que entras con Remmina.
 
 **No sigas sin copia de seguridad.** Si algo sale mal, es lo único que permite volver atrás.
 
-La copia tiene que incluir:
-- las **tablas con sus datos**;
-- los **procedimientos** de MySQL (en inglés, *routines*). Si no, el procedimiento `yb_post_instalacion`
-  no se guarda en la copia.
+La copia tiene que incluir las **tablas con sus datos**.
+
+El procedimiento `yb_post_instalacion` **no** entra en la copia desde tu equipo: se creó con la cuenta
+`infosial@localhost` y desde fuera del servidor no se puede leer su código (actualizado 07-12-2026). No pasa
+nada: está en este repositorio ([`post_instalacion_collations.sql`](./post_instalacion_collations.sql)) y se
+vuelve a crear en un minuto.
+
+> Para la instalación de todo el grupo (incluido el recuento de registros antes/después), sigue
+> [Instalación en el grupo Mayton](./instalacion_grupo_mayton.md). Desde `pc-tienda2` se puede hacer todo
+> por terminal, y cargar el paquete y regenerar con el Eneboo de Linux (controlador MySQL), sin Remmina.
 
 Hay dos formas de hacerla. **Elige una**: la A si puedes, y si no, la B.
 
@@ -142,13 +148,16 @@ La copia se guarda directamente en tu equipo. Abre un terminal **en tu equipo**,
    - Si sale `8.0.18`, sigue con el paso 3.
    - Si sale un error de conexión (*Can't connect*), tu equipo no tiene acceso. Usa la **opción B**.
 
-3. Haz la copia. Cambia `AAAAMMDD` por la fecha de hoy, por ejemplo `20261111`:
+3. Haz la copia (el nombre lleva la fecha y la hora):
    ```sh
    mkdir -p ~/copias
+   F=~/copias/conpro_$(date +%Y%m%dT%H%M).sql.gz
    mysqldump -h 192.168.100.135 -P 3306 -u infosial -p \
-     --single-transaction --routines --triggers --no-tablespaces \
-     conpro | gzip > ~/copias/conpro_AAAAMMDD.sql.gz
+     --single-transaction --quick --triggers --no-tablespaces \
+     conpro | gzip > "$F"
    ```
+   **No añadas `--routines`**: la copia se corta con *infosial has insufficient privileges to SHOW CREATE
+   PROCEDURE `yb_post_instalacion`*.
    Pedirá otra vez la contraseña. Tarda unos minutos y, mientras tanto, no se ve nada en pantalla. Espera a
    que vuelva a aparecer el símbolo del terminal.
 
@@ -156,22 +165,20 @@ La copia se guarda directamente en tu equipo. Abre un terminal **en tu equipo**,
    | Opción | Para qué sirve |
    |---|---|
    | `--single-transaction` | Hace la copia sin bloquear las tablas. Los usuarios pueden seguir trabajando. |
-   | `--routines` | Guarda los procedimientos, como `yb_post_instalacion`. **Sin esta opción no se guardan.** |
+   | `--quick` | Lee las tablas grandes fila a fila, sin cargarlas enteras en memoria. |
    | `--triggers` | Guarda los *triggers* (acciones automáticas de las tablas). |
    | `--no-tablespaces` | Evita el error *Access denied; you need the PROCESS privilege* con el usuario `infosial`. No quita nada de la copia. |
    | `\| gzip` | Comprime la copia para que ocupe menos. |
 
-4. Comprueba que la copia está bien. Lanza estos tres comandos, uno a uno:
+4. Comprueba que la copia está bien:
    ```sh
-   ls -lh ~/copias/conpro_AAAAMMDD.sql.gz
-   zcat ~/copias/conpro_AAAAMMDD.sql.gz | tail -1
-   zcat ~/copias/conpro_AAAAMMDD.sql.gz | grep -c 'PROCEDURE .yb_post_instalacion.'
+   ls -lh "$F"
+   zcat "$F" | tail -1
    ```
    | Comando | Qué debe salir | Si no sale |
    |---|---|---|
-   | `ls -lh` | Un tamaño de varios MB | Si sale 0 o pocos KB, la copia ha fallado: repítela. |
+   | `ls -lh` | Un tamaño de varios MB (unos 80 MB en diciembre de 2026) | Si sale 0 o pocos KB, la copia ha fallado: repítela. |
    | `tail -1` | `-- Dump completed on ...` | La copia se ha cortado: repítela. |
-   | `grep -c` | `1` (o más) | El procedimiento no está en la copia: revisa que el comando lleve `--routines`. |
 
 ### Opción B: desde MySQL Workbench (dentro de Remmina)
 
@@ -417,9 +424,9 @@ En la pantalla de entrada de Eneboo hay dos controladores para MySQL:
 Todos los puestos (Linux y Windows) deben usar **MySQL**. Si un puesto usa `MySQL_NO_INNODB`, las tablas
 que cree o reconstruya ese puesto al regenerar quedarán en MyISAM.
 
-A 11-11-2026, todas las tablas de `conpro` son InnoDB salvo **`flserial`**, que es MyISAM. **Es normal y no
-hay que tocarla**: es una tabla interna de Eneboo, vacía, y sigue siendo MyISAM aunque se regenere la base
-de datos.
+A 07-12-2026, todas las tablas de `conpro` son InnoDB (también `flserial`, que en noviembre era MyISAM).
+La única que puede salir como no InnoDB es la vista `v_accesomodulos`: bórrala antes de regenerar (ver
+[Instalación en el grupo Mayton, paso 4](./instalacion_grupo_mayton.md#paso-4-revisar-las-tablas-que-no-son-innodb)).
 
 Para comprobar los tipos de tabla:
 ```sql
@@ -427,7 +434,7 @@ SELECT engine, COUNT(*) FROM information_schema.tables
 WHERE table_schema = 'conpro' AND table_type = 'BASE TABLE'
 GROUP BY engine;
 ```
-Debe salir InnoDB con casi todas y MyISAM con 1 (`flserial`). Si salen más tablas MyISAM, algún puesto está
+Debe salir solo InnoDB. Si salen tablas MyISAM, algún puesto está
 usando `MySQL_NO_INNODB`: revisa los perfiles de los puestos y consúltalo antes de convertir nada.
 
 ### El script antiguo `collatesindices.sql`: no usarlo
