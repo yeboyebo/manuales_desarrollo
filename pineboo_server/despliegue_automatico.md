@@ -66,8 +66,11 @@ En la carpeta de despliegue del servidor delcliente debemos incluir:
   + PROJECT_NAME=[nombre de la carpeta del cliente en olula/apps]
 ```
 
-+ Una copia del fichero de despliegue `despliegue_local.sh` que tenemos en `codebase/despliegue`, cambiando:
-  + `[nombre]` por `guanabana`, p.e. `REPO=yeboyebohub/pinebooapi_guanabana`
++ Una copia del fichero de despliegue `despliegue_local.sh` que tenemos en `codebase/despliegue`, rellenando solo su bloque de Configuración:
+  + `REPO`: repositorio de Docker Hub, p.e. `REPO="yeboyebohub/pinebooapi_guanabana"`
+  + `CONTAINER`: nombre del contenedor (por defecto `pinebooapi`)
+  + `PUERTO`: puerto del host (dentro del contenedor la API escucha en el 8000)
+  + `VOLUMEN`: volumen a montar, si lo hay (p.e. carpeta de imágenes); vacío = sin volumen
 
 
 ## Despliegue en servidor de cliente:
@@ -80,53 +83,28 @@ En la carpeta de despliegue del servidor delcliente debemos incluir:
 Ejemplo: `yeboyebohub/pinebooapi_guanabana:a53dc48bd5efd3ecd4b7fa7db212fbdee6b792e3` > Tag = a53dc48bd5efd3ecd4b7fa7db212fbdee6b792e3
 
 + En el servidor del cliente:
-  - Miramos si hay un docker levantado y si existe lo mataremos:
-
-    ``` 
-    docker ps
-    ```
-    Si no hay un docker levantado nos devolverá:
-
-    ```
-
-    CONTAINER ID   IMAGE                                     COMMAND                  CREATED      STATUS      PORTS                                                 NAMES
-
-    ```
-
-    Si hay un docker levantado nos devolverá algo así:
-
-    ```
-
-    CONTAINER ID   IMAGE                                     COMMAND                  CREATED      STATUS      PORTS                                                 NAMES
-    31257e34eae7   yeboyebohub/pinebooapi_guanabana:latest   "/bin/bash -c '/usr/…"   5 days ago   Up 5 days   8080/tcp, 0.0.0.0:8080->8000/tcp, :::8080->8000/tcp   goofy_haibt
-
-
-    ```
-
-    Nos fijaremos en el CONTAINER ID para matarlo:
+  - Accedemos a la carpeta de despliegue del cliente y lanzamos el script de despliegue con `nohup` (si se corta la sesión SSH, el despliegue termina igualmente):
 
     ``` sh
-      docker kill 31257e34eae7
+    nohup bash despliegue_local.sh [TAG] > ~/desplegar_pinebooapi.log 2>&1 & tail -f ~/desplegar_pinebooapi.log
     ```
 
- 
-  - Accedemos a la carpeta de despliegue del cliente y lanzamos el sh de despliegue.
+    No hace falta parar antes el contenedor: el script descarga la imagen nueva con el contenedor actual en marcha, lo sustituye, espera a que la API responda por HTTP y, si no responde, vuelve solo a la imagen anterior. Al terminar borra las imágenes viejas de ese repositorio (no toca las de otros servicios). Si ha ido bien termina con `✅ '<contenedor>' desplegado con ...`.
 
+    Si la descarga falla por credenciales, hacemos `docker login` (sin nohup) y lo volvemos a lanzar.
 
-    ``` sh
-    sh despliegue_local.sh [TAG]
-    ```
-    La primera vez deberemos introducir el usuario y login de dockerhub
-
-    Si tras lanzar el despliegue no aparece la imagen con docker ps, podemos ver qué ha fallado entrando en modo interactivo:
+    Si el contenedor no arranca, el script muestra las últimas líneas de su log. Para ver qué ha fallado podemos entrar en modo interactivo (con otro nombre y sin `-p`, para no chocar con el contenedor en marcha):
     ```sh
-      docker run -p 8080:8000 --expose 8080 --env-file .env -it --entrypoint /bin/bash yeboyebohub/pinebooapi_hispanicfiber:latest
+      docker run --rm --name pinebooapi_debug --env-file .env -it --entrypoint /bin/bash yeboyebohub/pinebooapi_hispanicfiber:[TAG]
     ```
     Y ejecutando dentro del contenedor:
 
     ```sh
     python3 app/manage.py runserver 0.0.0.0:8000
     ```
+
+  - El log del contenedor anterior (`docker logs` y `app/logs/yebo.log`) queda guardado en `~/logs_pinebooapi/<contenedor>/` (los 10 últimos).
+
 ### Ver el log de pinebooapi en local
 Para ver el log entramos en la consola de docker:
 ```sh
@@ -164,9 +142,9 @@ docker cp nombre_docker:/src/app/logs/yebo.log .
 ### Reiniciar pinebooapi en local
 Para reiniciar, podemos usar el script sin indicar la etiqueta:
 ``` sh
-sh despliegue_local.sh
+bash despliegue_local.sh
 ```
-Como alternativa, podemos también matar el docker como se describe en _Ver el log de pinebooapi en local_ y luego lanzar la última línea del script de despliegue local.
+Sin etiqueta no descarga nada: recrea el contenedor con la misma imagen (por ejemplo, después de cambiar el `.env`).
 
 
 ### Más
