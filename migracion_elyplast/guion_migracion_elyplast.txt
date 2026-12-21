@@ -1,0 +1,98 @@
+GUION MIGRACIÓN ELYPLAST
+1. CREAR BBDD Y CARGAR LOS MÓDULOS
+2. ENTRAR A TODOS LOS MÓDULOS
+3. MIGRAR FACTUAPLUS --> 
+
+python3 migrate.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaFactu/GES2012_/DBF01 <usuario>,<contraseña>,elyplast --borrar-documentos
+python3 migrate.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaFactu/GES2012_/DBF02 <usuario>,<contraseña>,elyplast
+...
+python3 migrate.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaFactu/GES2012_/DBF20 <usuario>,<contraseña>,elyplast
+
+
+
+4. MIGRAR CONTAPLUS
+
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP02 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP04 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP05 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP06 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP08 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP10 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP12 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP14 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP15 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP16 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP17 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP18 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/EMP19 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp20 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp21 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp22 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp23 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp24 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp25 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp26 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp27 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp28 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp29 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp30 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp31 <usuario>,<contraseña>,elyplast
+python3 migrate_conta.py /home/pozuelo/clientes/elyplast/facturaplus/Copias/copiaConta/CON2012/Emp32 <usuario>,<contraseña>,elyplast
+
+
+
+
+
+(HASTA EL 19 VAN EN MAYUSCULAS, LUEGO CAMBIA A Capitalizado)
+
+5. METER DATOS DE EMPRESA Y ACTIVAR VERIFACTU
+
+6. update facturascli set nogenerarasiento = false;
+
+
+7. CONFIGURAR VERIFACTU...
+
+    delete from gruposcontablesivaneg;
+
+    update clientes set regimeniva = 'U.E.',tipoidfiscal = 'NIF/IVA' where codcliente in (select codcliente from albaranescli where regimeniva = 'U.E.');
+    update clientes set regimeniva = 'U.E.',tipoidfiscal = 'NIF/IVA' where codcliente in (select codcliente from facturascli where regimeniva = 'U.E.');
+    update clientes set regimeniva = 'Exportaciones',tipoidfiscal = 'Otro' where codcliente in (select codcliente from albaranescli where regimeniva = 'Exportaciones');
+    update clientes set regimeniva = 'Exportaciones',tipoidfiscal = 'Otro' where codcliente in (select codcliente from facturascli where regimeniva = 'Exportaciones');
+    update clientes set regimeniva = 'Exento' where codcliente in (select codcliente from dirclientes where provincia = 'LAS PALMAS');
+    update clientes set regimeniva = 'Exento' where codcliente in (select codcliente from dirclientes where provincia = 'SANTA CRUZ DE TENERIFE');
+
+
+    update clientes set codgrupoivaneg = 'NACIONAL' WHERE regimeniva = 'General';
+    update presupuestoscli set codgrupoivaneg = 'NACIONAL' WHERE regimeniva = 'General';
+    update pedidoscli set codgrupoivaneg = 'NACIONAL' WHERE regimeniva = 'General';
+    update albaranescli set codgrupoivaneg = 'NACIONAL' WHERE regimeniva = 'General';
+    update facturascli set codgrupoivaneg = 'NACIONAL' WHERE regimeniva = 'General';
+
+    update clientes set codgrupoivaneg = 'EXPORT' WHERE regimeniva = 'Exportaciones';
+    update presupuestoscli set codgrupoivaneg = 'EXPORT' WHERE regimeniva = 'Exportaciones';
+    update pedidoscli set codgrupoivaneg = 'EXPORT' WHERE regimeniva = 'Exportaciones';
+    update albaranescli set codgrupoivaneg = 'EXPORT' WHERE regimeniva = 'Exportaciones';
+    update facturascli set codgrupoivaneg = 'EXPORT' WHERE regimeniva = 'Exportaciones';
+
+    update clientes set codgrupoivaneg = 'EXENTO' WHERE regimeniva = 'Exento';
+    update presupuestoscli set codgrupoivaneg = 'EXENTO' WHERE regimeniva = 'Exento';
+    update pedidoscli set codgrupoivaneg = 'EXENTO' WHERE regimeniva = 'Exento';
+    update albaranescli set codgrupoivaneg = 'EXENTO' WHERE regimeniva = 'Exento';
+    update facturascli set codgrupoivaneg = 'EXENTO' WHERE regimeniva = 'Exento';
+
+    update clientes set codgrupoivaneg = 'U.E.' WHERE regimeniva = 'U.E.';
+    update presupuestoscli set codgrupoivaneg = 'U.E.' WHERE regimeniva = 'U.E.';
+    update pedidoscli set codgrupoivaneg = 'U.E.' WHERE regimeniva = 'U.E.';
+    update albaranescli set codgrupoivaneg = 'U.E.' WHERE regimeniva = 'U.E.';
+    update facturascli set codgrupoivaneg = 'U.E.' WHERE regimeniva = 'U.E.';
+
+
+
+
+8. Revisar como ha quedado 2026 por si hay que borrar ejercicio fiscal (solo los deletes) y crear pgc copiando del 2024
+
+9. Crear usuarios en flusers, flgroups y usuarios, con token
+
+10. INSERT INTO flpermissions (value, idrule, idgroup) VALUES (true, 'general', 'admin'); 
+
+11. Comprobar que no hay dos secuencias para la misma serie en ejercicio 2026
