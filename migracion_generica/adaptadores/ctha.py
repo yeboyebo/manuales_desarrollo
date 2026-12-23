@@ -7,6 +7,8 @@ import re
 from collections import Counter, defaultdict
 from datetime import date
 
+from adaptadores.util import iban_valido, num, reparte, tipo_nif, txt
+
 IVA_INCLUIDO = {'TIC'}
 VENTAS = {'PRC': ('efth300', 'efth301'), 'PEC': ('efth310', 'efth311'), 'ALC': ('efth320', 'efth321'),
           'FAC': ('efth330', 'efth331'), 'TIC': ('efth340', 'efth341')}
@@ -18,16 +20,6 @@ SERIES = {'TIC': 'TICKETS', 'PRC': 'PRESUPUESTOS', 'PEC': 'PEDIDOS', 'ALC': 'ALB
           'PEP': 'PEDIDOS COMPRA', 'ALP': 'ALBARANES COMPRA', 'FAP': 'FACTURAS COMPRA'}
 
 
-def txt(v):
-    return re.sub(r'[ \t]+', ' ', str(v).replace('\x00', '')).strip() if v is not None else ''
-
-
-def num(v):
-    if v is None or v == '':
-        return 0.0
-    return float(str(v).replace(',', '.'))
-
-
 def descuento(v):
     """'80+10' es un 80 % y sobre el resto un 10 %: 82 %. '0,5' es 0.5.
     Hay erratas: ',' es sin descuento y '40,00,00' es 40."""
@@ -37,22 +29,6 @@ def descuento(v):
         if n:
             resto *= 1 - num(n) / 100
     return round((1 - resto) * 100, 6)
-
-
-def iban_valido(iban):
-    if not re.fullmatch(r'[A-Z]{2}\d{2}[A-Z0-9]{10,30}', iban) or (iban[:2] == 'ES' and len(iban) != 24):
-        return False
-    return int(''.join(str(int(c, 36)) for c in iban[4:] + iban[:4])) % 97 == 1
-
-
-def reparte(importes, objetivo):
-    """Ajusta los importes (2 decimales) para que sumen el objetivo; el redondeo va a la línea mayor."""
-    res = [round(i, 2) for i in importes]
-    dif = round(objetivo - sum(res), 2)
-    if dif and res:
-        mayor = max(range(len(res)), key=lambda i: abs(res[i]))
-        res[mayor] = round(res[mayor] + dif, 2)
-    return res, dif
 
 
 class Adaptador:
@@ -185,7 +161,7 @@ class Adaptador:
                 self.incidencia(nombre_tabla, cod, 'varias subcuentas con movimientos', 'aviso', ', '.join(candidatas))
             datos = dict(
                 nombre=txt(r['cprvnom']), nombre_comercial=txt(r['cprvome']) or None, nif=nif or None,
-                tipo_nif=self.tipo_nif(nif), telefono1=txt(r['cprvtel']) or None, telefono2=txt(r['cprvtel1']) or None,
+                tipo_nif=tipo_nif(nif), telefono1=txt(r['cprvtel']) or None, telefono2=txt(r['cprvtel1']) or None,
                 fax=txt(r['cprvfax']) or None, email=txt(r['cprvemai']) or None, web=txt(r['web']) or None,
                 contacto=txt(r['cprvcont']) or None, codpago=self.codpago(r['ccodfpg'], r['tipfpago']),
                 observaciones=(r['observa'] or '').strip() or None, fecha_alta=r['falta'],
@@ -210,12 +186,6 @@ class Adaptador:
             self.pon('terceros_direcciones', tipo=tipo, codigo=cod, orden=1, descripcion='Principal', direccion=direccion,
                      codpostal=txt(r['cprvc_p']), ciudad=txt(r['cprvpob']), provincia=txt(r['provinci']),
                      codpais=txt(r['codpais']) or 'ES', facturacion=1, envio=1)
-
-    @staticmethod
-    def tipo_nif(nif):
-        if re.fullmatch(r'[0-9A-Z]\d{7}[0-9A-Z]', nif):
-            return 'NIF'
-        return 'NIF/IVA' if re.match(r'[A-Z]{2}[0-9A-Z]{6}', nif) else 'Otro'
 
     def direcciones_envio(self):
         existen = {c for (c,) in self.db.execute("SELECT codigo FROM terceros WHERE tipo = 'C'")}

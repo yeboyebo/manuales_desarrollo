@@ -22,7 +22,7 @@ Lo particular de cada **cliente** (carpetas, códigos, excepciones) no va en el 
 - ¿Quieres verlo funcionar? Ve a [Probarlo con el ejemplo](#probarlo-con-el-ejemplo).
 - ¿El programa ya tiene adaptador? Ve a [Hacer una migración](#hacer-una-migración).
 - ¿Es un programa nuevo? Mira además [Escribir un adaptador](#escribir-un-adaptador).
-- ¿Cómo sería con FacturaPlus y ContaPlus? [La migración de Elyplast con esta herramienta](elyplast.md).
+- ¿Es FacturaPlus y ContaPlus? [La migración de Elyplast con esta herramienta](elyplast.md).
 
 ## Ficheros
 
@@ -37,6 +37,8 @@ Clona el repositorio y usa la carpeta `migracion_generica`; los ficheros se nece
 | [cargar.py](cargar.py) | Carga en PostgreSQL |
 | [adaptadores/ejemplo.py](adaptadores/ejemplo.py), [ejemplo_comparar.py](adaptadores/ejemplo_comparar.py) | Plantilla para un programa nuevo |
 | [adaptadores/ctha.py](adaptadores/ctha.py), [ctha_comparar.py](adaptadores/ctha_comparar.py) | Programa CTHA/vcontha (Visual FoxPro). Es el adaptador completo: compras, cobros y contabilidad |
+| [adaptadores/facturaplus.py](adaptadores/facturaplus.py), [facturaplus_comparar.py](adaptadores/facturaplus_comparar.py), [facturaplus_equivalencias.py](adaptadores/facturaplus_equivalencias.py) | FacturaPlus y ContaPlus, con una carpeta por empresa y año. El último propone los CSV de equivalencias |
+| [adaptadores/util.py](adaptadores/util.py) | Funciones que comparten los adaptadores |
 | [ejemplo/](https://github.com/yeboyebo/manuales_desarrollo/tree/master/migracion_generica/ejemplo) | Migración de prueba con datos inventados |
 
 > **Este repositorio es público.** No subas nunca el `.json`, los `.csv` ni la carpeta `salida` de un cliente: contienen nombres, NIF e importes. Guárdalos en la carpeta del cliente.

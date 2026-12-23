@@ -14,6 +14,7 @@ import json
 import os
 import sqlite3
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 
 def abre(ruta):
@@ -40,9 +41,10 @@ def main():
 
     if a.paso == 'extraer':
         from extraer_dbf import extraer
-        errores = 0
-        for n, carpeta in cfg['origenes'].items():
-            errores += extraer(os.path.join(raiz, carpeta), bruto[n], cfg.get('omitir', ()))
+        # Cada carpeta va a su propio fichero: se hacen varias a la vez
+        with ProcessPoolExecutor(min(8, os.cpu_count() or 1)) as procesos:
+            tareas = [procesos.submit(extraer, os.path.join(raiz, carpeta), bruto[n], cfg.get('omitir', ())) for n, carpeta in cfg['origenes'].items()]
+            errores = sum(t.result() for t in tareas)
         sys.exit(1 if errores else 0)
 
     if a.paso == 'adaptar':

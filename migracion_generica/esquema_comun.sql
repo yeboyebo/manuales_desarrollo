@@ -18,7 +18,7 @@ CREATE TABLE incidencias (                -- todo lo descartado o dudoso queda a
 
 -- MAESTROS
 CREATE TABLE ejercicios (codejercicio TEXT PRIMARY KEY, fecha_inicio TEXT NOT NULL, fecha_fin TEXT NOT NULL, cerrado INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE series (codserie TEXT PRIMARY KEY, tipo_doc TEXT NOT NULL, descripcion TEXT, rectificativa INTEGER NOT NULL DEFAULT 0, simplificada INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE series (codserie TEXT NOT NULL, tipo_doc TEXT NOT NULL, descripcion TEXT, rectificativa INTEGER NOT NULL DEFAULT 0, simplificada INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (tipo_doc, codserie));
 CREATE TABLE impuestos (codimpuesto TEXT PRIMARY KEY, iva REAL NOT NULL, recargo REAL NOT NULL DEFAULT 0);
 CREATE TABLE almacenes (codalmacen TEXT PRIMARY KEY, nombre TEXT NOT NULL);
 CREATE TABLE agentes (codagente TEXT PRIMARY KEY, nombre TEXT NOT NULL, porcomision REAL);
@@ -64,7 +64,7 @@ CREATE TABLE documentos (
   rectificativa INTEGER NOT NULL DEFAULT 0, dto_global REAL NOT NULL DEFAULT 0, neto REAL NOT NULL, total_iva REAL NOT NULL, total_recargo REAL NOT NULL DEFAULT 0,
   irpf REAL NOT NULL DEFAULT 0, total_irpf REAL NOT NULL DEFAULT 0, total REAL NOT NULL,
   rect_serie TEXT, rect_numero INTEGER,   -- factura que rectifica
-  cerrado INTEGER NOT NULL DEFAULT 0,     -- 1 pasó en parte al documento siguiente, 2 entero
+  cerrado INTEGER NOT NULL DEFAULT 0,     -- 1 pasó en parte al documento siguiente, 2 entero (aunque no se sepa a cuál)
   factura_serie TEXT, factura_numero INTEGER, -- albaranes: factura en la que está, si sus líneas no lo dicen
   asiento_ejercicio TEXT, asiento_numero INTEGER, observaciones TEXT, id_origen TEXT NOT NULL,
   PRIMARY KEY (tipo_doc, codserie, numero));

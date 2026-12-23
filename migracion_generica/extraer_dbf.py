@@ -36,18 +36,25 @@ def convertir_tabla(ruta_dbf, con):
         nreg, = struct.unpack('<I', cab[4:8])
         hl, rl = struct.unpack('<HH', cab[8:12])
         campos = []
+        pos = 1                            # el primer byte es la marca de borrado
         while f.tell() < hl:
             c = f.read(32)
             if not c or c[0] == 0x0D:
                 break
+            # En los textos de más de 255 caracteres el byte de los decimales es la parte alta de la longitud
+            largo = c[16] + 256 * c[17] if c[11:12] == b'C' else c[16]
             campos.append({
                 'nombre': c[:11].split(b'\0')[0].decode('latin1'),
                 'tipo': chr(c[11]),
-                'pos': struct.unpack('<I', c[12:16])[0],
-                'largo': c[16],
+                # La posición se calcula: la de la cabecera viene a cero en los ficheros que no ha escrito FoxPro
+                'pos': pos,
+                'largo': largo,
                 'dec': c[17],
                 'flags': c[18],
             })
+            pos += largo
+        if pos != rl:
+            raise ValueError(f'los campos ocupan {pos} bytes y el registro {rl}')
         # _NullFlags: campo de sistema con los bits de nulo de los campos que los admiten.
         nullflags = next((c for c in campos if c['tipo'] == '0'), None)
         bit = 0

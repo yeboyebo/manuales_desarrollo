@@ -43,7 +43,7 @@ class Cargador:
         self.c, self.simular = comun, simular
         self.pg = psycopg2.connect(dsn)
         self.cur = self.pg.cursor()
-        self.columnas, self.recortes, self.cuenta = {}, collections.Counter(), []
+        self.columnas, self.recortes, self.cuenta, self.nuevas = {}, collections.Counter(), [], collections.Counter()
         self.equiv = {(t, o): d for t, o, d in comun.execute('SELECT tipo, origen, destino FROM equivalencias')}
 
     def eq(self, tipo, origen):
@@ -100,6 +100,10 @@ class Cargador:
             cambia = [c for c in cols if c != clave and c not in conservar]
             sql += f' ON CONFLICT ({clave}) DO ' + ('UPDATE SET ' + ', '.join(f'{c} = EXCLUDED.{c}' for c in cambia) if cambia else 'NOTHING')
         execute_values(self.cur, sql, valores, page_size=1000)
+        self.nuevas[tabla] += len(filas)
+        if self.nuevas[tabla] > 2000:       # sin estadísticas de lo recién insertado, las consultas que vienen detrás tardan minutos
+            self.cur.execute(f'ANALYZE {tabla}')
+            self.nuevas[tabla] = 0
         self.cuenta.append((tabla, len(filas)))
 
     def borra_hijas(self, tabla, campo, valores):
@@ -136,8 +140,11 @@ class Cargador:
         except Exception:
             self.pg.rollback()
             raise
+        totales = collections.Counter()
         for t, n in self.cuenta:
-            print(f'  {t:22} {n:7}')
+            totales[t] += n
+        for t, n in totales.items():
+            print(f'  {t:28} {n:7}')
         for t, n in self.recortes.items():
             print(f'  recortado {t}: {n}')
         print('SIMULACIÓN: no se ha guardado nada' if self.simular else 'Carga confirmada')
@@ -145,6 +152,10 @@ class Cargador:
     # ---------- configuración ----------
     def configuracion(self):
         (idempresa,), = self.consulta('SELECT min(id) FROM empresa')
+        divisas = {d for d, in self.consulta('SELECT coddivisa FROM divisas')}
+        faltan = [d for d, in self.c.execute('SELECT DISTINCT coddivisa FROM documentos') if d not in divisas]
+        if faltan:
+            raise ValueError(f'Divisas sin dar de alta en el destino: {faltan}')
         for e in self.filas('SELECT * FROM ejercicios'):
             extra = ', plancontable' if 'plancontable' in self.esquema('ejercicios') else ''
             self.cur.execute(f"INSERT INTO ejercicios (codejercicio, nombre, fechainicio, fechafin, estado, idempresa, longsubcuenta{extra}) "
@@ -357,7 +368,7 @@ class Cargador:
                         automatica=any(o['tipo_doc'] == 'ALP' for o in d.get('origenes', {}).values()))
         elif d['tipo_doc'] in ALBARANES:
             # En eneboo un albarán sin facturar lleva idfactura 0 en ventas y vacío en compras
-            fila.update(hora=d['hora'] or '00:00:00', deabono=False, ptefactura='idfactura' not in d,
+            fila.update(hora=d['hora'] or '00:00:00', deabono=False, ptefactura='idfactura' not in d and d['cerrado'] != 2,
                         idfactura=d.get('idfactura', 0 if d['tipo_doc'] == 'ALC' else None))
         elif campo_id == 'idpedido':
             fila.update(fechasalida=d['fecha'], fechaentrada=d['fecha'], editable=d['cerrado'] != 2, servido=('No', 'Parcial', 'Sí')[d['cerrado']])
@@ -425,7 +436,7 @@ class Cargador:
         self.ejercicios = [e['codejercicio'] for e in self.filas('SELECT * FROM ejercicios ORDER BY codejercicio')]
         self.subcuentas = self.filas('SELECT s.*, c.descripcion AS cuenta FROM subcuentas s JOIN cuentas c USING (codcuenta)')
         self.idsubcuenta, self.idasiento = {}, {}
-        n = 0
+        avisos = collections.defaultdict(list)
         for ej in self.ejercicios:
             if not self.consulta('SELECT 1 FROM co_cuentas WHERE codejercicio = %s LIMIT 1', ej):
                 self.copia_plan(ej)
@@ -447,13 +458,15 @@ class Cargador:
                     nuevas.append(dict(codsubcuenta=cod, codejercicio=ej, codcuenta=cuenta, idcuenta=cuentas[cuenta][0], idcuentaesp=cuentas[cuenta][1],
                                        descripcion=s['descripcion'], iva=s['iva'], codimpuesto=impuesto, recargo=0, debe=0, haber=0, saldo=0, coddivisa='EUR'))
             if creadas:
-                print(f"  AVISO cuentas creadas en {ej}, no estaban en el plan: {' '.join(sorted(creadas))}")
+                avisos[' '.join(sorted(creadas))].append(ej)
             if nuevas:
                 self.inserta('co_subcuentas', nuevas)
             if cambios:
                 execute_values(self.cur, 'UPDATE co_subcuentas s SET descripcion = v.d, iva = v.iva, codimpuesto = v.imp FROM (VALUES %s) AS v (id, d, iva, imp) '
                                          'WHERE s.idsubcuenta = v.id', cambios, template='(%s, %s, %s::float8, %s::varchar)', page_size=2000)
             self.idsubcuenta.update({(ej, c): i for c, i in self.consulta('SELECT codsubcuenta, idsubcuenta FROM co_subcuentas WHERE codejercicio = %s', ej)})
+        for cuentas, ejs in avisos.items():
+            print(f"  AVISO cuentas creadas en {ejs[0]}{f' a {ejs[-1]} ({len(ejs)} ejercicios)' if len(ejs) > 1 else ''}, no estaban en el plan: {cuentas}")
         for lado, tabla, campo in (('C', 'co_subcuentascli', 'codcliente'), ('P', 'co_subcuentasprov', 'codproveedor')):
             terceros = [(t['codigo'], self.eq('subcuenta', t['codsubcuenta'])) for t in self.filas('SELECT codigo, codsubcuenta FROM terceros WHERE tipo = ?', lado) if t['codsubcuenta']]
             self.cur.execute(f'DELETE FROM {tabla} WHERE codejercicio = ANY(%s) AND {campo} = ANY(%s)', (self.ejercicios, [t[0] for t in terceros]))
@@ -493,7 +506,7 @@ class Cargador:
         self.cur.execute('INSERT INTO co_cuentas (codejercicio, codcuenta, descripcion, codepigrafe, idepigrafe, codbalance, idcuentaesp) SELECT %(n)s, c.codcuenta, c.descripcion, '
                          'c.codepigrafe, n.idepigrafe, c.codbalance, c.idcuentaesp FROM co_cuentas c LEFT JOIN co_epigrafes n ON n.codepigrafe = c.codepigrafe AND n.codejercicio = %(n)s '
                          'WHERE c.codejercicio = %(o)s', p)
-        self.cuenta.append((f'plan {ej} (de {fuente})', self.cur.rowcount))
+        self.cuenta.append((f'co_cuentas (copia de {fuente})', self.cur.rowcount))
 
     def crea_cuenta(self, ej, cod, descripcion):
         epigrafe = self.consulta('SELECT idepigrafe FROM co_epigrafes WHERE codejercicio = %s AND codepigrafe = %s', ej, cod[:2])
@@ -550,9 +563,12 @@ class Cargador:
                     "SELECT s.codejercicio, s.codcuenta, round(sum(s.debe - s.haber)::numeric, 2) FROM co_subcuentas s WHERE s.codejercicio = ANY(%s) AND NOT EXISTS "
                     "(SELECT 1 FROM co_cuentascb b WHERE s.codcuenta LIKE b.codcuenta || '%%') GROUP BY 1, 2 HAVING abs(sum(s.debe - s.haber)) > 0.005 ORDER BY 1, 2", self.ejercicios):
                 print(f'  AVISO cuenta con saldo que no recoge ningún balance de eneboo: {ej} {cta} {saldo}')
-        # Siguiente asiento: detrás del último normal; los de regularización y cierre suelen llevar números altos (900000)
+        # Siguiente asiento: detrás del último normal. Los de regularización y cierre pueden llevar números altos (900000) o los siguientes: esos se saltan
         for ej in self.ejercicios:
+            numeros = {a['numero'] for a in self.asientos if a['codejercicio'] == ej}
             siguiente = max((a['numero'] for a in self.asientos if a['codejercicio'] == ej and a['tipo'] not in ('regularizacion', 'cierre')), default=0) + 1
+            while siguiente in numeros:
+                siguiente += 1
             self.cur.execute("UPDATE co_secuencias SET valorout = greatest(valorout, %s) WHERE codejercicio = %s AND nombre = 'nasiento'", (siguiente, ej))
             if not self.cur.rowcount:
                 self.cur.execute("INSERT INTO co_secuencias (codejercicio, nombre, valorout) VALUES (%s, 'nasiento', %s)", (ej, siguiente))
