@@ -7,6 +7,8 @@ La migración pasa 27 años de histórico de Elyplast (1999–2025) a una base d
 
 ContaPlus va después porque necesita los ejercicios, facturas y clientes que crea FacturaPlus. Dentro de cada fase, las carpetas se migran **de la más antigua a la más reciente**.
 
+> Para migraciones nuevas, mira la [herramienta genérica](../migracion_generica/index.md) y [cómo se haría esta con ella](../migracion_generica/elyplast.md).
+
 ## Descargas
 
 | Fichero | Para qué |

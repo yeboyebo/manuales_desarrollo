@@ -1,0 +1,8 @@
+{
+  "adaptador": "ejemplo",
+  "origenes": {"facturacion": "origen"},
+  "omitir": [],
+  "salida": "salida",
+  "equivalencias": ["equivalencias.csv"],
+  "serie_habitual_clientes": "A"
+}

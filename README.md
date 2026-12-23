@@ -28,6 +28,7 @@
 - [Magento 2](./magento2/index.md)
 - [Mayton (fun_prifer): instalación en Conpro](./mayton/index.md)
 - [Migración Elyplast: FacturaPlus y ContaPlus](./migracion_elyplast/index.md)
+- [Migración genérica: de cualquier programa a Eneboo](./migracion_generica/index.md)
 - [Migración Meanomar (fun_meanomar)](./meanomar/index.md)
 - [Pineboo Server](./pineboo_server/index.md)
 - [Prácticas](./practicas/index.md)

@@ -1,0 +1,7 @@
+tipo;origen;descripcion;destino;nota
+serie;FAC:A-2024;Facturas de 2024;A;todas las series A van a la A
+serie;FAC:A-2025;Facturas de 2025;A;
+impuesto;21;IVA general;GEN;
+almacen;1;Almacén general;ALM;
+forma_pago;30D;30 días;30D;
+banco;1;Subcuenta del banco;5720000001;
