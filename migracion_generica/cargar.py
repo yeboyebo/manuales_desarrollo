@@ -15,10 +15,16 @@ from psycopg2.extras import execute_values
 # Campos que son claves: si no caben hay que parar, no recortar
 CLAVES = {'codcliente', 'codproveedor', 'referencia', 'codfamilia', 'codpago', 'codserie', 'codigo', 'codagente', 'codalmacen',
           'codimpuesto', 'codejercicio', 'numero', 'codgrupo', 'cifnif', 'codsubcuenta', 'iban', 'codgrupoivaneg', 'codbarras'}
-# Valores para columnas obligatorias que solo tienen algunas instalaciones (303, 340, 349...)
+# Valores para columnas obligatorias que solo tienen algunas instalaciones (303, 340, 349...): los que Eneboo pone por defecto
+DACHSER = dict(entregadom='', requieredni='', segconductor='')
 FIJOS = {'facturascli': dict(manual340=False, excluir303=False, clavemodelo349='Auto', desglose340=1),
          'facturasprov': dict(manual340=False, excluir303=False, clavemodelo349='Auto', desglose340=1, tratamientoivaimport='Total', criteriocaja=False),
-         'articulos': dict(stockcomp=False)}
+         'almacenes': dict(trazabilidad=True),       # extensión de trazabilidad: su valor por defecto
+         'articulos': dict(stockcomp=False, diasprodenvio=0, tipostock='Granel'),
+         'clientes': dict(pordtoesp=0, **DACHSER),
+         'pedidoscli': DACHSER,
+         'albaranescli': dict(etiquetasadr=False, **DACHSER),
+         'recibosprov': dict(gastos='Ordenante', situacion='En cartera', tipooperacion='Nóminas y Transferencias')}
 
 MARCA = 'Nº original: '
 # tipo común -> tabla, id, tabla de líneas, contador
@@ -320,14 +326,16 @@ class Cargador:
                 if d['tipo_doc'] in FACTURAS and l['origen_tipo'] in ALBARANES:
                     origen.setdefault('idfactura', d['id'])
             tabla, campo_id, tabla_lineas, _ = DOCUMENTOS[d['tipo_doc']]
-            fila = {campo_id: d['id'], 'referencia': l['referencia'] if len(l['referencia'] or '') <= 18 else None,
-                    'descripcion': l['descripcion'], 'cantidad': l['cantidad'], 'pvpunitario': l['precio'],
+            fila = {campo_id: d['id'], 'numlinea': l['linea'], 'referencia': l['referencia'] if len(l['referencia'] or '') <= 18 else None,
+                    'descripcion': l['descripcion'], 'cantidad': l['cantidad'], 'pvpunitario': l['precio'], 'pvpunitarioiva': round(l['precio'] * (1 + (l['iva'] or 0) / 100), 6),
                     'pvpsindto': round(l['cantidad'] * l['precio'], 6), 'dtopor': l['dto'], 'dtolineal': l['dto_importe'], 'pvptotal': l['importe'],
                     'codimpuesto': self.eq('impuesto', l['codimpuesto']), 'iva': l['iva'], 'recargo': l['recargo'], 'irpf': d['irpf'], 'porcomision': 0}
             if tabla in TESORERIA:
                 fila['idalbaran'] = origen['id'] if origen and l['origen_tipo'] in ALBARANES else None
             elif campo_id == 'idpedido':
                 fila.update(totalenalbaran=l['cantidad'] if d['cerrado'] == 2 else 0, cerrada=d['cerrado'] == 2)
+            elif tabla == 'presupuestoscli':
+                fila['totalenpedido'] = l['cantidad'] if d['cerrado'] == 2 else 0
             filas_lineas[tabla_lineas].append(fila)
         for (tabla, campo_id, lineas), docs in tablas.items():
             self.inserta(tabla, [self.cabecera(tabla, campo_id, d) for d in docs])
@@ -373,7 +381,7 @@ class Cargador:
         elif campo_id == 'idpedido':
             fila.update(fechasalida=d['fecha'], fechaentrada=d['fecha'], editable=d['cerrado'] != 2, servido=('No', 'Parcial', 'Sí')[d['cerrado']])
         else:
-            fila.update(fechasalida=d['fecha'], editable=not d['cerrado'])
+            fila.update(fechasalida=d['fecha'], editable=not d['cerrado'], servido=('No', 'Parcial', 'Sí')[d['cerrado']])
         return fila
 
     # ---------- recibos, cobros y pagos ----------
